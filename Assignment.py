@@ -12,97 +12,216 @@ class DeliveryAddress:
     def GetFullAddress(self):
         return f"{self.BuildingNumber} {self.Street}, {self.City}"
 
+    def __str__(self):
+        return self.GetFullAddress()
+
 
 class Shipment:
     def __init__(self, tracking_code, description, weight, delivery_fee, destination):
-        self._tracking_code = tracking_code
+        if tracking_code is None or str(tracking_code).strip() == "":
+            raise ValueError("Tracking code cannot be empty or whitespace.")
+
+        # Private / protected attributes following lecture style
+        self.__tracking_code = str(tracking_code).strip()
         self._description = ""
         self._weight = 0
-        self._delivery_fee = 0
-        # Use the properties so validation is applied
-        self.Description = description
-        self.Weight = weight
-        self.__set_fee(delivery_fee)
-        self.Destination = destination
+        self.__delivery_fee = 0
+        self._destination = None
 
-    # TrackingCode: read-only
-    @property
-    def TrackingCode(self):
-        return self._tracking_code
+        self.set_description(description)
+        self.set_weight(weight)
+        self.__set_delivery_fee(delivery_fee)
+        self.set_destination(destination)
 
-    # Description: read/write with validation
-    @property
-    def Description(self):
+    # Getter for TrackingCode (read-only after creation)
+    def get_tracking_code(self):
+        return self.__tracking_code
+
+    # Getter and Setter for Description
+    def get_description(self):
         return self._description
 
-    @Description.setter
-    def Description(self, value):
+    def set_description(self, value):
         if value is None or str(value).strip() == "":
-            raise ValueError("Description cannot be empty.")
+            raise ValueError("Description cannot be empty or whitespace.")
         self._description = str(value).strip()
 
-    # Weight: read/write with validation
-    @property
-    def Weight(self):
+    # Getter and Setter for Weight
+    def get_weight(self):
         return self._weight
 
-    @Weight.setter
-    def Weight(self, value):
+    def set_weight(self, value):
         if value <= 0:
             raise ValueError("Weight must be greater than 0.")
         self._weight = value
 
-    # DeliveryFee: public getter, private setter
-    @property
-    def DeliveryFee(self):
-        return self._delivery_fee
+    # Public getter and private setter for DeliveryFee
+    def get_delivery_fee(self):
+        return self.__delivery_fee
 
-    def __set_fee(self, value):
-        if value < 0:
-            raise ValueError("Delivery fee cannot be negative.")
-        self._delivery_fee = value
+    def __set_delivery_fee(self, value):
+        if value <= 0:
+            raise ValueError("Delivery fee must be greater than 0.")
+        self.__delivery_fee = value
 
-    # EstimatedCost: calculated property
-    @property
-    def EstimatedCost(self):
-        return self._delivery_fee + (self._weight * 5)
+    # Getter and Setter for Destination (DeliveryAddress)
+    def get_destination(self):
+        return self._destination
+
+    def set_destination(self, value):
+        self._destination = value
+
+    # EstimatedCost method (overridden in subclasses)
+    def get_estimated_cost(self):
+        return self.__delivery_fee + (self._weight * 5)
 
     def UpdateDeliveryFee(self, new_fee):
         if new_fee > 0:
-            self.__set_fee(new_fee)
+            self.__set_delivery_fee(new_fee)
 
     def PrintShipment(self):
-        print(f"Tracking Code  : {self.TrackingCode}")
-        print(f"Description    : {self.Description}")
-        print(f"Weight         : {self.Weight}")
-        print(f"Delivery Fee   : {self.DeliveryFee}")
-        print(f"Destination    : {self.Destination.GetFullAddress()}")
-        print(f"Estimated Cost : {self.EstimatedCost}")
+        print(f"Tracking Code  : {self.get_tracking_code()}")
+        print(f"Description    : {self.get_description()}")
+        print(f"Weight         : {self.get_weight()} KG")
+        print(f"Delivery Fee   : {self.get_delivery_fee()} EGP")
+        print(f"Destination    : {self._destination.GetFullAddress()}")
+        print(f"Estimated Cost : {self.get_estimated_cost()} EGP")
+
+
+class StandardShipment(Shipment):
+    def __init__(self, tracking_code, description, weight, delivery_fee, destination):
+        super().__init__(tracking_code, description, weight, delivery_fee, destination)
+
+    def PrintShipment(self):
+        print("Standard Shipment")
+        super().PrintShipment()
+
+
+class ExpressShipment(Shipment):
+    def __init__(self, tracking_code, description, weight, delivery_fee, destination, extra_fee):
+        super().__init__(tracking_code, description, weight, delivery_fee, destination)
+        self.__extra_fee = 0
+        self.set_extra_fee(extra_fee)
+
+    def get_extra_fee(self):
+        return self.__extra_fee
+
+    def set_extra_fee(self, value):
+        if value < 0:
+            raise ValueError("Extra fee must be greater than or equal to 0.")
+        self.__extra_fee = value
+
+    def get_estimated_cost(self):
+        return self.get_delivery_fee() + (self.get_weight() * 5) + self.__extra_fee
+
+    def PrintShipment(self):
+        print("Express Shipment")
+        print(f"Tracking Code  : {self.get_tracking_code()}")
+        print(f"Description    : {self.get_description()}")
+        print(f"Weight         : {self.get_weight()} KG")
+        print(f"Delivery Fee   : {self.get_delivery_fee()} EGP")
+        print(f"Extra Fee      : {self.get_extra_fee()} EGP")
+        print(f"Destination    : {self.get_destination().GetFullAddress()}")
+        print(f"Estimated Cost : {self.get_estimated_cost()} EGP")
+
+
+class InternationalShipment(Shipment):
+    def __init__(self, tracking_code, description, weight, delivery_fee, destination, destination_country, customs_fee):
+        super().__init__(tracking_code, description, weight, delivery_fee, destination)
+        self._destination_country = ""
+        self.__customs_fee = 0
+        self.set_destination_country(destination_country)
+        self.set_customs_fee(customs_fee)
+
+    def get_destination_country(self):
+        return self._destination_country
+
+    def set_destination_country(self, value):
+        if value is None or str(value).strip() == "":
+            raise ValueError("Destination country cannot be null, empty, or whitespace.")
+        self._destination_country = str(value).strip()
+
+    def get_customs_fee(self):
+        return self.__customs_fee
+
+    def set_customs_fee(self, value):
+        if value < 0:
+            raise ValueError("Customs fee must be greater than or equal to 0.")
+        self.__customs_fee = value
+
+    def get_estimated_cost(self):
+        return self.get_delivery_fee() + (self.get_weight() * 5) + self.__customs_fee
+
+    def PrintShipment(self):
+        print("International Shipment")
+        print(f"Tracking Code      : {self.get_tracking_code()}")
+        print(f"Description        : {self.get_description()}")
+        print(f"Weight             : {self.get_weight()} KG")
+        print(f"Delivery Fee       : {self.get_delivery_fee()} EGP")
+        print(f"Destination Country: {self.get_destination_country()}")
+        print(f"Customs Fee        : {self.get_customs_fee()} EGP")
+        print(f"Destination        : {self.get_destination().GetFullAddress()}")
+        print(f"Estimated Cost     : {self.get_estimated_cost()} EGP")
 
 
 class DeliveryCenter:
-    CAPACITY = 10
+    CAPACITY = 20  # Class property
 
-    def __init__(self):
-        self._shipments = [None] * DeliveryCenter.CAPACITY
+    def __init__(self, center_name):
+        self._center_name = ""
+        self.set_center_name(center_name)
+        self.__shipments = [None] * DeliveryCenter.CAPACITY
+
+    def get_center_name(self):
+        return self._center_name
+
+    def set_center_name(self, value):
+        if value is None or str(value).strip() == "":
+            raise ValueError("Center name cannot be empty or whitespace.")
+        self._center_name = str(value).strip()
 
     # Indexer: get
     def __getitem__(self, index):
         if 0 <= index < DeliveryCenter.CAPACITY:
-            return self._shipments[index]
+            return self.__shipments[index]
         return None
 
     # Indexer: set
     def __setitem__(self, index, shipment):
         if 0 <= index < DeliveryCenter.CAPACITY:
-            self._shipments[index] = shipment
+            self.__shipments[index] = shipment
 
     def AddShipment(self, shipment):
         for i in range(DeliveryCenter.CAPACITY):
-            if self._shipments[i] is None:
-                self._shipments[i] = shipment
+            if self.__shipments[i] is None:
+                self.__shipments[i] = shipment
                 return True
         return False
+
+    def FindShipment(self, tracking_code):
+        for shipment in self.__shipments:
+            if shipment is not None and shipment.get_tracking_code() == tracking_code:
+                return shipment
+        return None
+
+    def RemoveShipment(self, tracking_code):
+        for i in range(DeliveryCenter.CAPACITY):
+            if self.__shipments[i] is not None and self.__shipments[i].get_tracking_code() == tracking_code:
+                self.__shipments[i] = None
+                return True
+        return False
+
+    def PrintAllShipments(self):
+        print(f"\nDelivery Center {self.get_center_name()}")
+        print("-" * 35)
+        has_shipments = False
+        for shipment in self.__shipments:
+            if shipment is not None:
+                has_shipments = True
+                shipment.PrintShipment()
+                print("-" * 35)
+        if not has_shipments:
+            print("No shipments in the delivery center.")
 
 
 # ===================== Helpers =====================
@@ -115,19 +234,31 @@ def read_number(prompt, cast):
             print("Invalid number, try again.")
 
 
-def read_shipment(n):
-    print(f"\n--- Enter data for shipment {n} ---")
-    tracking = input("Tracking code: ").strip()
+def read_address():
+    city = input("City: ")
+    street = input("Street: ")
+    building = read_number("Building number: ", int)
+    return DeliveryAddress(city, street, building)
+
+
+def read_shipment_by_type(shipment_type):
     while True:
         try:
+            tracking = input("Tracking code: ").strip()
             description = input("Description: ")
-            weight = read_number("Weight: ", float)
+            weight = read_number("Weight (KG): ", float)
             fee = read_number("Delivery fee: ", float)
-            city = input("City: ")
-            street = input("Street: ")
-            building = read_number("Building number: ", int)
-            address = DeliveryAddress(city, street, building)
-            return Shipment(tracking, description, weight, fee, address)
+            address = read_address()
+
+            if shipment_type == "standard":
+                return StandardShipment(tracking, description, weight, fee, address)
+            elif shipment_type == "express":
+                extra_fee = read_number("Extra fee: ", float)
+                return ExpressShipment(tracking, description, weight, fee, address, extra_fee)
+            elif shipment_type == "international":
+                country = input("Destination country: ")
+                customs_fee = read_number("Customs fee: ", float)
+                return InternationalShipment(tracking, description, weight, fee, address, country, customs_fee)
         except ValueError as e:
             print(f"Error: {e} Please re-enter the shipment data.")
 
@@ -135,47 +266,48 @@ def read_shipment(n):
 # ===================== Main =====================
 
 def main():
-    # a. Create a DeliveryCenter
-    center = DeliveryCenter()
-
-    # b + c. Read three shipments and add them
-    for i in range(1, 4):
-        shipment = read_shipment(i)
-        if not center.AddShipment(shipment):
-            print("Delivery center is full!")
-
-    # d. Print the three shipments using the indexer
-    print("\n===== All Shipments =====")
-    for i in range(3):
-        s = center[i]
-        if s is not None:
-            print(f"\nShipment #{i + 1}")
-            s.PrintShipment()
-
-    # e + f. Search by tracking code
-    code = input("\nEnter a tracking code to search: ").strip()
-    found = None
-    for i in range(DeliveryCenter.CAPACITY):
-        s = center[i]
-        if s is not None and s.TrackingCode == code:
-            found = s
+    while True:
+        try:
+            center_name = input("Enter Delivery Center Name:\n")
+            center = DeliveryCenter(center_name)
             break
+        except ValueError as e:
+            print(f"Error: {e}")
 
-    print()
+    print("\n--- Standard Shipment ---")
+    std_shipment = read_shipment_by_type("standard")
+    if center.AddShipment(std_shipment):
+        print("Shipment Added Successfully.")
+
+    print("\n--- Express Shipment ---")
+    exp_shipment = read_shipment_by_type("express")
+    if center.AddShipment(exp_shipment):
+        print("Shipment Added Successfully.")
+
+    print("\n--- International Shipment ---")
+    int_shipment = read_shipment_by_type("international")
+    if center.AddShipment(int_shipment):
+        print("Shipment Added Successfully.")
+
+    center.PrintAllShipments()
+
+    search_code = input("\nEnter tracking code to search: ").strip()
+    found = center.FindShipment(search_code)
     if found is not None:
+        print("\nShipment Found:")
         found.PrintShipment()
+    else:
+        print("\nShipment not found.")
+
+    remove_code = input("\nEnter tracking code to remove: ").strip()
+    if center.RemoveShipment(remove_code):
+        print("Shipment Removed Successfully.")
     else:
         print("Shipment not found.")
 
-    # g. Demonstrate DeliveryAddress copy behavior
-    print("\n===== DeliveryAddress Copy Demo =====")
-    original = DeliveryAddress("Cairo", "Tahrir St", 10)
-    clone = copy.copy(original)   # real copy (b = a would only copy the reference)
-    clone.City = "Alexandria"
-    clone.Street = "Corniche St"
-    clone.BuildingNumber = 99
-    print("Original:", original.GetFullAddress())
-    print("Copy    :", clone.GetFullAddress())
+    print("\nRemaining Shipments:")
+    center.PrintAllShipments()
 
 
-main()
+if __name__ == "__main__":
+    main()
